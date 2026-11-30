@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, apiStatus, calendarDay, newUser } from './helpers';
+import { api, apiStatus, calendarDay, makePlayable, newUser, release } from './helpers';
 
 test('admin override limits open doors on the server and in the calendar', async ({browser, request}) => {
   try {
@@ -30,21 +30,35 @@ test('admin override limits open doors on the server and in the calendar', async
 });
 
 test('admin actions need the token', async ({request}) => {
-  for (const action of ['close', 'winner', 'tiebreak', 'reveal', 'day-reset', 'open-until', 'items', 'item-save', 'assign']) {
+  for (const action of ['close', 'winner', 'tiebreak', 'reveal', 'release', 'playable', 'day-reset', 'open-until', 'items', 'item-save', 'assign']) {
     const {status, body} = await apiStatus(request, action, {day: 6, value: 1, title: 'x'});
     expect(status, action).toBe(403);
     expect(body.error).toBe('admin token required');
   }
 });
 
+test('only today\'s door is played, the admin can open a past one', async ({request}) => {
+  // "Today" is the 8th
+  expect((await calendarDay(request, 8)).playable).toBe(true);
+  expect((await calendarDay(request, 5)).playable).toBe(false);
+  expect((await apiStatus(request, 'join', {day: 5, name: 'Wochenende'})).body.error).toBe('door not playable');
+  await makePlayable(request, 5);
+  await api(request, 'join', {day: 5, name: 'Wochenende'});
+  expect((await apiStatus(request, 'roll', {day: 5, name: 'Wochenende'})).body.error).toBe('rolling not released');
+  await release(request, 5);
+  await api(request, 'roll', {day: 5, name: 'Wochenende'});
+});
+
 test('closed round rejects joins and rolls of non-players', async ({request}) => {
   const day = 6;
+  await makePlayable(request, day);
   await api(request, 'join', {day, name: 'Anna'});
   await api(request, 'join', {day, name: 'Ben'});
+  await release(request, day);
+  expect((await apiStatus(request, 'roll', {day, name: 'Niemand'})).body.error).toBe('not a player in this round');
   await api(request, 'close', {day}, true);
   expect((await apiStatus(request, 'join', {day, name: 'Carla'})).body.error).toBe('round already closed');
   expect((await apiStatus(request, 'roll', {day, name: 'Anna'})).body.error).toBe('round closed');
-  expect((await apiStatus(request, 'roll', {day: 7, name: 'Niemand'})).body.error).toBe('not a player in this round');
 
   // Reset brings the door back to a clean state
   await api(request, 'day-reset', {day}, true);

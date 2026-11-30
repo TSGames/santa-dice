@@ -79,6 +79,11 @@ body {
   margin: 0;
 }
 
+/* Below the fixed night gradient (e.g. overscroll) keep the night color instead of white */
+html {
+  background: var(--night-bottom);
+}
+
 body {
   font-family: 'Source Sans 3', Roboto, "Helvetica Neue", sans-serif;
   font-size: 16px;

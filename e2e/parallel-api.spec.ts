@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, apiStatus, calendarDay, createItems } from './helpers';
+import { api, apiStatus, calendarDay, createItems, makePlayable, release } from './helpers';
 
 /**
  * Concurrency against the backend: 10 participants send their requests at the same time.
@@ -7,16 +7,23 @@ import { api, apiStatus, calendarDay, createItems } from './helpers';
  */
 const PLAYERS = Array.from({length: 10}, (_, i) => `Spieler ${i + 1}`);
 
-test('10 parallel joins and rolls, tiebreaks until a unique winner, single pick', async ({request}) => {
+test('10 parallel joins and rolls, tiebreaks, open, accept, swap picks, close', async ({request}) => {
   const day = 1;
-  const [prize, next] = await createItems(request, ['API-Preis', 'API-Nachfolger']);
+  const [prize, next, other] = await createItems(request, ['API-Preis', 'API-Nachfolger', 'API-Alternative']);
   await api(request, 'assign', {day, itemId: prize}, true);
+  await makePlayable(request, day);
 
   await Promise.all(PLAYERS.map((name) => api(request, 'join', {day, name})));
   let d = await calendarDay(request, day);
   expect(d.participants).toHaveLength(10);
   expect([...d.participants].sort()).toEqual([...PLAYERS].sort());
   expect(d.rounds[0].players).toHaveLength(10);
+  expect(d.rounds[0].open).toBe(false);
+
+  // Before the game master releases rolling, every roll is rejected
+  const early = await Promise.all(PLAYERS.map((name) => apiStatus(request, 'roll', {day, name})));
+  early.forEach((r) => expect(r.body.error).toBe('rolling not released'));
+  await release(request, day);
 
   // Every player fires two rolls at once: exactly one per player may succeed
   const results = await Promise.all(PLAYERS.flatMap((name) => [
@@ -59,21 +66,42 @@ test('10 parallel joins and rolls, tiebreaks until a unique winner, single pick'
   expect(d.item).toBeNull();
   expect(d.hasItem).toBe(true);
 
-  // Pick only after reveal and only by the winner
+  // The winner opens the door, accepts, then fills the next door (swappable until closed)
+  const loser = PLAYERS.find((p) => p !== winner)!;
   expect((await apiStatus(request, 'pick', {day, name: winner, itemId: next})).body.error).toBe('prize not revealed yet');
-  await api(request, 'reveal', {day}, true);
+  expect((await apiStatus(request, 'open-door', {day, name: loser})).status).toBe(403);
+  await api(request, 'open-door', {day, name: winner});
   d = await calendarDay(request, day);
   expect(d.item.title).toBe('API-Preis');
-  const loser = PLAYERS.find((p) => p !== winner)!;
+  expect((await apiStatus(request, 'pick', {day, name: winner, itemId: next})).body.error).toBe('prize not accepted yet');
+  expect((await apiStatus(request, 'accept', {day, name: loser})).status).toBe(403);
+  await api(request, 'accept', {day, name: winner});
   expect((await apiStatus(request, 'pick', {day, name: loser, itemId: next})).status).toBe(403);
+  expect((await apiStatus(request, 'close-door', {day, name: winner})).body.error).toBe('next door not filled yet');
 
-  // Winner picks three times at once: exactly one pick succeeds
-  const picks = await Promise.all([1, 2, 3].map(() => apiStatus(request, 'pick', {day, name: winner, itemId: next})));
-  expect(picks.filter((p) => p.status === 200)).toHaveLength(1);
+  // Parallel picks of two different prizes: in the end exactly one sits in the next door
+  await Promise.all([
+    api(request, 'pick', {day, name: winner, itemId: next}),
+    api(request, 'pick', {day, name: winner, itemId: other}),
+  ]);
   d = await calendarDay(request, day);
-  expect(d.pickedFor).toBeGreaterThan(day);
-  const {items} = await api(request, 'items', {}, true);
-  expect(items.find((i: any) => i.id === next).assignedDay).toBe(d.pickedFor);
+  const target = d.pickedFor;
+  expect(target).toBeGreaterThan(day);
+  let {items} = await api(request, 'items', {}, true);
+  const inTarget = items.filter((i: any) => i.assignedDay === target);
+  expect(inTarget).toHaveLength(1);
+  expect(d.pickedItem.id).toBe(inTarget[0].id);
+
+  // Swap back, then close: the other prize is free again and nothing can change anymore
+  await api(request, 'pick', {day, name: winner, itemId: next});
+  await api(request, 'close-door', {day, name: winner});
+  ({items} = await api(request, 'items', {}, true));
+  expect(items.find((i: any) => i.id === next).assignedDay).toBe(target);
+  expect(items.find((i: any) => i.id === other).assignedDay).toBeNull();
+  expect((await apiStatus(request, 'pick', {day, name: winner, itemId: other})).body.error).toBe('door already closed');
+  d = await calendarDay(request, day);
+  expect(d.doorClosed).toBe(true);
+  expect(d.pickTarget).toBeNull();
 
   // Rolling or joining a decided door is rejected
   expect((await apiStatus(request, 'join', {day, name: 'Nachzügler'})).body.error).toBe('door already decided');
@@ -82,6 +110,7 @@ test('10 parallel joins and rolls, tiebreaks until a unique winner, single pick'
 
 test('parallel joins with the same name count once', async ({request}) => {
   const day = 4;
+  await makePlayable(request, day);
   await Promise.all(Array.from({length: 10}, () => api(request, 'join', {day, name: 'Doppelt'})));
   const d = await calendarDay(request, day);
   expect(d.participants).toEqual(['Doppelt']);

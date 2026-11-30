@@ -15,6 +15,9 @@ export class AdminComponent {
   error: string | null = null;
   busy = false;
 
+  /** Prize shown as it would appear in an opened door. */
+  previewItem: Item | null = null;
+
   /** Formular für neuen oder bearbeiteten Eintrag. */
   form: Partial<Item> = {...EMPTY};
   file: File | null = null;

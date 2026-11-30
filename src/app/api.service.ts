@@ -15,6 +15,8 @@ export interface Round {
   players: string[];
   rolls: { [name: string]: number[] };
   closed: boolean;
+  /** Rolling released by the game master (tiebreak rounds start released). */
+  open: boolean;
 }
 
 export interface Day {
@@ -30,7 +32,15 @@ export interface Day {
   rounds?: Round[];
   winner?: string | null;
   pickedFor?: number | null;
+  /** Winner accepted the prize; then fills the next door. */
+  accepted?: boolean;
+  /** Winner finished the game action ("Türchen schließen"). */
+  doorClosed?: boolean;
+  /** Join and roll allowed (today's door, or opened by the admin). */
+  playable?: boolean;
   pickTarget?: number | null;
+  /** Current choice for the next door while filling (preview "as tomorrow"). */
+  pickedItem?: Item | null;
   roundComplete?: boolean;
   leaders?: string[];
 }
@@ -67,6 +77,12 @@ const ERRORS: { [key: string]: string } = {
   'prize not revealed yet': 'Der Preis wurde noch nicht freigegeben.',
   'no winner yet': 'Es gibt noch keine Gewinner*in.',
   'invalid day': 'Ungültiges Türchen.',
+  'door not playable': 'Heute wird ein anderes Türchen gespielt.',
+  'rolling not released': 'Die Spielleitung hat das Würfeln noch nicht freigegeben.',
+  'only the winner can do this': 'Das darf nur die Gewinner*in.',
+  'prize not accepted yet': 'Der Preis wurde noch nicht angenommen.',
+  'door already closed': 'Das Türchen ist schon geschlossen.',
+  'next door not filled yet': 'Wähle zuerst einen Preis fürs nächste Türchen.',
   'image too large (max 500 KB)': 'Das Bild ist größer als 500 KB.',
 };
 
@@ -133,14 +149,23 @@ export class ApiService {
     return this.post<{ pickedFor: number }>('pick', {day, name, itemId}).then(() => this.refresh());
   }
 
+  /** Winner (or admin as stand-in) opens the door, accepts the prize, closes the game action. */
+  winnerAction(action: 'open-door' | 'accept' | 'close-door', day: number, name: string) {
+    return this.post<Calendar>(action, {day, name}).then((c) => this.calendar$.next(c));
+  }
+
   available() {
     return firstValueFrom(this.http.get<{ items: Item[] }>(API + '?action=available')).then((r) => r.items);
   }
 
   // --- Admin ---------------------------------------------------------------
 
-  adminAction(action: 'close' | 'winner' | 'tiebreak' | 'reveal' | 'day-reset', day: number) {
+  adminAction(action: 'close' | 'winner' | 'tiebreak' | 'release' | 'day-reset', day: number) {
     return this.post<Calendar>(action, {day}).then((c) => this.calendar$.next(c));
+  }
+
+  setPlayable(day: number, value: boolean) {
+    return this.post<Calendar>('playable', {day, value}).then((c) => this.calendar$.next(c));
   }
 
   /** null = nach Datum, sonst Türchen 1 bis value geöffnet. */

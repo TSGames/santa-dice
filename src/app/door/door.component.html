@@ -12,45 +12,42 @@
   </div>
 
   <ng-container *ngIf="day?.open && day as d">
-    <h1>Türchen {{d.day}}</h1>
+    <p class=door-number *ngIf="d.winner">Türchen {{d.day}}</p>
+    <h1>{{headline}}</h1>
 
     <div class=error *ngIf="error">{{error}}</div>
 
-    <!-- Preis -->
-    <section class="card prize" [class.won]="d.revealed" [class.revealing]="revealing">
-      <div class=won-by *ngIf="decided">🏆 Gewonnen von <strong>{{d.winner}}</strong></div>
-
-      <!-- verpackt, bis der Admin freigibt -->
-      <div class=wrapped *ngIf="!d.revealed || revealing" [class.waiting]="decided && !d.revealed" aria-hidden="true">
-        <svg viewBox="0 0 120 120" class=gift>
-          <g class=gift-body>
-            <rect x="18" y="52" width="84" height="58" rx="6" class=box />
-            <rect x="54" y="52" width="12" height="58" class=ribbon />
-          </g>
-          <g class=gift-lid>
-            <path d="M60 36 C46 14 28 20 36 32 M60 36 C74 14 92 20 84 32" class=bow />
-            <rect x="12" y="34" width="96" height="22" rx="5" class=box />
-            <rect x="54" y="34" width="12" height="22" class=ribbon />
-          </g>
-        </svg>
+    <!-- Türchen und Preis -->
+    <section class="card prize" [class.won]="d.revealed" [class.just-opened]="opening">
+      <!-- geschlossenes Türchen; die Gewinner*in öffnet es per Klick -->
+      <div class=door-stage *ngIf="!d.revealed || opening">
+        <button type=button class="big-door effect-{{effect.name}}" [class.opening]="opening" [class.can-open]="canOpen"
+                [disabled]="!canOpen || busy" (click)="winnerAction('open-door')"
+                [attr.aria-label]="canOpen ? 'Türchen öffnen' : 'Türchen ' + d.day + ', geschlossen'">
+          <span class=snow-pile aria-hidden="true"></span>
+          <svg class=cracks viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M45 0 L38 40 L0 55 M38 40 L62 45 L100 35 M38 40 L52 70 L30 100 M62 45 L70 100 M52 70 L70 100" />
+          </svg>
+          <span *ngFor="let piece of effect.pieces; trackBy: trackByIndex" class=piece
+                [style.clip-path]="piece.clip" [style.--tx]="piece.tx" [style.--ty]="piece.ty"
+                [style.--rot]="piece.rotate" [style.--scale]="piece.scale" [style.--delay.ms]="piece.delay">
+            <app-door-tile [day]="d.day"></app-door-tile>
+          </span>
+        </button>
+        <p class=hint *ngIf="doorHint && !opening">{{doorHint}}</p>
+        <p class=effect-label *ngIf="d.winner && !d.revealed && !opening">Heute: {{effect.label}}</p>
       </div>
-      <ng-container *ngIf="!d.revealed">
-        <h2>{{decided ? 'Gleich wird enthüllt …' : (d.hasItem ? 'Was ist wohl drin?' : 'Überraschung')}}</h2>
-        <p class=hint>{{decided ? 'Der Preis wird gleich freigegeben.' : 'Der Preis wird nach dem Würfeln enthüllt.'}}</p>
-      </ng-container>
 
-      <!-- enthüllt -->
-      <div class=prize-content *ngIf="d.revealed">
-        <div class=rays *ngIf="revealing" aria-hidden="true"></div>
-        <ng-container *ngIf="d.item; else noItem">
-          <img *ngIf="d.item.image" [src]="d.item.image" [alt]="d.item.title" class=prize-image>
-          <h2>{{d.item.title}}</h2>
-          <p class=prize-text *ngIf="d.item.description">{{d.item.description}}</p>
-          <a *ngIf="d.item.link" mat-raised-button color="primary" [href]="d.item.link" target="_blank" rel="noopener">Ansehen</a>
-        </ng-container>
+      <!-- geöffnet: Preis, für alle außer der Gewinner*in nach dem Annehmen vernebelt -->
+      <div class=prize-content *ngIf="d.revealed" [class.fogged]="d.accepted && !isWinner">
+        <div class=rays *ngIf="opening" aria-hidden="true"></div>
+        <app-prize-view *ngIf="d.item; else noItem" [item]="d.item"></app-prize-view>
         <ng-template #noItem>
           <h2>Kein Preis hinterlegt</h2>
         </ng-template>
+        <div class=fog-label *ngIf="d.accepted && !isWinner">Gewonnen von {{d.winner}}</div>
+        <button *ngIf="isWinner && !d.accepted" mat-raised-button color="primary" class=accept
+                (click)="winnerAction('accept')" [disabled]="busy">Preis annehmen</button>
       </div>
     </section>
 
@@ -68,8 +65,8 @@
     </section>
 
     <!-- Würfeln -->
-    <section class="card hero mine" *ngIf="canRoll || isDicing">
-      <h2>{{isTiebreak ? 'Stechen – du bist dran' : 'Du bist dran'}}</h2>
+    <section class="card hero mine" *ngIf="canRoll || isDicing" [class.waiting]="!released && !isDicing">
+      <h2>{{!released && !isDicing ? 'Gleich geht es los' : (isTiebreak ? 'Stechen – du bist dran' : 'Du bist dran')}}</h2>
       <div class=mine-name>{{me}}</div>
       <app-dice-3d #dice3d *ngIf="use3d; else cssDice" (failed)="use3d = false"></app-dice-3d>
       <ng-template #cssDice>
@@ -78,9 +75,10 @@
           <app-die [value]="myRoll?.[1] ?? null" [rolling]="isDicing" [size]="76" [delay]="120"></app-die>
         </div>
       </ng-template>
-      <button mat-raised-button color="primary" class=roll-button (click)="roll()" [disabled]="isDicing">
-        {{isDicing ? 'Würfelt …' : 'Würfeln!'}}
+      <button mat-raised-button color="primary" class=roll-button (click)="roll()" [disabled]="isDicing || !released">
+        {{isDicing ? 'Würfelt …' : (released ? 'Würfeln!' : 'Warte auf Freigabe')}}
       </button>
+      <p class=hint *ngIf="!released && !isDicing">Die Spielleitung gibt das Würfeln frei, sobald alle eingetragen sind.</p>
       <button mat-button class=switch (click)="switchName()" [disabled]="isDicing">Anderer Name</button>
     </section>
 
@@ -106,24 +104,34 @@
       </div>
     </section>
 
-    <!-- Auswahl fürs nächste Türchen -->
+    <!-- Nächstes Türchen befüllen (Gewinner*in, nach dem Annehmen) -->
     <section class="card pick" *ngIf="isWinner && d.pickTarget">
-      <h2>Du darfst auswählen!</h2>
-      <p class=hint>Such den Preis für Türchen {{d.pickTarget}} aus.</p>
-      <div class=empty *ngIf="available && !available.length">Keine freien Preise mehr in der Liste.</div>
-      <div class=pick-grid>
-        <button *ngFor="let i of available; trackBy: trackById" type=button class=pick-item
-                [class.selected]="selectedItem?.id === i.id" (click)="selectedItem = i">
-          <img *ngIf="i.image" [src]="i.image" alt="">
-          <span class=pick-title>{{i.title}}</span>
-        </button>
+      <h2>Fülle Türchen {{d.pickTarget}}</h2>
+      <p class=hint>Zieh einen Preis aufs Türchen oder tippe ihn an. Bis du das Türchen schließt, kannst du noch tauschen.</p>
+      <div class=pick-layout>
+        <div class=drop-zone [class.over]="dragOver" [class.filled]="d.pickedItem"
+             (dragover)="$event.preventDefault(); dragOver = true" (dragleave)="dragOver = false" (drop)="onDrop($event)">
+          <app-door-tile *ngIf="!d.pickedItem" [day]="d.pickTarget"></app-door-tile>
+          <div class=drop-hint *ngIf="!d.pickedItem">Hierher ziehen</div>
+          <div class=preview *ngIf="d.pickedItem">
+            <span class=preview-label>So sieht Türchen {{d.pickTarget}} morgen aus</span>
+            <app-prize-view class=compact [item]="d.pickedItem"></app-prize-view>
+          </div>
+        </div>
+        <div class=pick-list>
+          <div class=empty *ngIf="available && !available.length">Keine freien Preise mehr in der Liste.</div>
+          <button *ngFor="let i of available; trackBy: trackById" type=button class=pick-item draggable="true"
+                  (dragstart)="onDragStart($event, i)" (click)="pick(i)" [disabled]="busy">
+            <img *ngIf="i.image" [src]="i.image" alt="">
+            <span class=pick-title>{{i.title}}</span>
+          </button>
+        </div>
       </div>
-      <div class=actions *ngIf="selectedItem">
-        <a *ngIf="selectedItem.link" mat-button [href]="selectedItem.link" target="_blank" rel="noopener">Link ansehen</a>
-        <button mat-raised-button color="primary" (click)="pick()" [disabled]="busy">„{{selectedItem.title}}“ für Türchen {{d.pickTarget}} wählen</button>
+      <div class=actions *ngIf="d.pickedItem">
+        <button mat-raised-button color="primary" (click)="winnerAction('close-door')" [disabled]="busy">Türchen schließen</button>
       </div>
     </section>
-    <section class="card" *ngIf="decided && d.pickedFor">
+    <section class="card" *ngIf="decided && d.pickedFor && d.doorClosed">
       <p class=hint>{{d.winner}} hat den Preis für Türchen {{d.pickedFor}} ausgewählt.</p>
     </section>
 
@@ -158,6 +166,9 @@
     <section class="card admin" *ngIf="calendar.admin">
       <h2>Admin</h2>
       <div class=actions>
+        <button mat-stroked-button *ngIf="!d.playable && !decided" (click)="setPlayable(true)" [disabled]="busy">Zum Würfeln öffnen</button>
+        <button mat-raised-button color="primary" (click)="admin('release')"
+                [disabled]="busy || decided || !d.playable || released || current?.closed">Würfeln freigeben</button>
         <button mat-stroked-button (click)="admin('close')" [disabled]="busy || decided || current?.closed">Runde schließen</button>
         <button mat-raised-button color="primary" (click)="admin('winner')"
                 [disabled]="busy || decided || !d.roundComplete || d.leaders?.length !== 1">
@@ -165,7 +176,9 @@
         </button>
         <button mat-raised-button color="accent" (click)="admin('tiebreak')"
                 [disabled]="busy || decided || !d.roundComplete || (d.leaders?.length || 0) < 2">Stechen starten</button>
-        <button mat-raised-button color="primary" (click)="admin('reveal')" [disabled]="busy || !decided || d.revealed">Preis freigeben</button>
+        <button mat-stroked-button (click)="winnerAction('open-door')" [disabled]="busy || !decided || d.revealed">Für Gewinner*in öffnen</button>
+        <button mat-stroked-button (click)="winnerAction('accept')" [disabled]="busy || !d.revealed || d.accepted">Preis annehmen (Ersatz)</button>
+        <button mat-stroked-button (click)="winnerAction('close-door')" [disabled]="busy || !d.pickedFor || d.doorClosed">Türchen schließen (Ersatz)</button>
         <button mat-button color="warn" (click)="admin('day-reset')" [disabled]="busy">Türchen zurücksetzen</button>
       </div>
       <p class=hint *ngIf="d.preview">Nur für Admin sichtbar: hinterlegt ist „{{d.preview.title}}“.</p>

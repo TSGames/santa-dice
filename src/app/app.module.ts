@@ -15,6 +15,7 @@ import { CalendarComponent } from './calendar/calendar.component';
 import { DoorTileComponent } from './calendar/door-tile.component';
 import { DoorComponent } from './door/door.component';
 import { AdminComponent } from './admin/admin.component';
+import { PrizeViewComponent } from './prize-view.component';
 import { AuroraComponent } from './fx/aurora.component';
 import { DeepSnowComponent } from './fx/deep-snow.component';
 import { LightsComponent } from './fx/lights.component';
@@ -39,6 +40,7 @@ const routes: Routes = [
     DoorTileComponent,
     DoorComponent,
     AdminComponent,
+    PrizeViewComponent,
     AuroraComponent,
     DeepSnowComponent,
     LightsComponent,

@@ -4,37 +4,37 @@ Fachliche Spezifikation (Soll-Stand). Technische Leitplanken stehen in [CLAUDE.m
 
 ## Ziel
 
-Das bestehende Würfeltool wird zu einem Adventskalender umgebaut. Hinter jedem Türchen wird ausgewürfelt, wer den Preis dahinter gewinnt. Die gewinnende Person wählt anschließend aus, was ins nächste Türchen kommt.
+Team-Adventskalender für die tägliche Videokonferenz um 12 Uhr: Die Spielleitung (Admin) teilt die Adresse, alle suchen das heutige Türchen in der zufällig gemischten Übersicht und würfeln aus, wer es öffnen darf. Die gewinnende Person öffnet das Türchen, nimmt den Preis an und füllt das nächste Türchen aus der Preisliste.
 
 ## Rollen
 
 | Rolle | Darf |
 |---|---|
-| Teilnehmende | sich bei geöffneten, noch nicht ausgewürfelten Türchen eintragen, würfeln, Ergebnisse und geöffnete Türchen ansehen |
-| Gewinner\*in eines Türchens | zusätzlich den Preis für das nächste Türchen aus der Preisliste auswählen |
-| Admin | Runden abschließen, Gewinner\*in markieren, Stechen starten, Preis freigeben, Preisliste pflegen, im Notfall den nächsten Preis selbst zuordnen |
+| Teilnehmende | sich beim heutigen Türchen eintragen, nach der Freigabe würfeln, Ergebnisse und geöffnete Türchen ansehen |
+| Gewinner\*in eines Türchens | das Türchen öffnen, den Preis annehmen, das nächste Türchen befüllen und schließen |
+| Admin (Spielleitung) | Würfeln freigeben, Runden schließen, Gewinner\*in festlegen, Stechen starten, vergangene Türchen zum Würfeln öffnen, für eine abwesende Gewinner\*in einspringen, Preisliste pflegen |
 
 ## Kalender
 
-- 24 Türchen (1.–24. Dezember).
-- Türchen mit einem Datum bis einschließlich heute lassen sich öffnen. Künftige Türchen sind gesperrt.
+- 24 Türchen (1.–24. Dezember), Titel „edu-sharing Adventskalender“, Untertitel „Kleine Überraschungen für das Team“.
+- Türchen mit einem Datum bis einschließlich heute lassen sich ansehen. Künftige Türchen sind gesperrt (Schloss-Kästchen, rütteln beim Anklicken).
 - Der Admin kann festlegen, bis zu welchem Türchen geöffnet ist (z. B. Wochenend-Türchen erst am Montag). „Automatisch“ stellt zurück auf das Datum.
-- Würfe anderer erscheinen live: Die Würfel wirbeln bei allen Zuschauenden kurz und landen, danach wandert der Wurf in die Rangliste.
-- Solange ein geöffnetes Türchen noch nicht ausgewürfelt ist, kann dort weiter eingetragen und gewürfelt werden, auch nach seinem Kalendertag.
+- Gespielt wird nur das **heutige Türchen** (Etikett „Heute“). Vergangene, noch nicht ausgewürfelte Türchen kann der Admin gezielt „zum Würfeln öffnen“.
 - Die Anordnung der Türchen ist bei jedem Aufruf zufällig. Farbe und Motiv gehören fest zur Türchen-Nummer.
-- Design: nach der Design-Vorlage `docs/design-adventskalender.png` (Farben, Motive je Türchen, Titel, Untertitel, Fußzeile).
-- Ein ausgewürfeltes Türchen zeigt das Ergebnis: Gewinner\*in und Würfe, nach der Freigabe auch den Preis.
+- Design: nach der Design-Vorlage `docs/design-adventskalender.png` (Farben, Motive je Türchen). Gesperrte Türchen in voller Farbe mit Schloss-Kästchen unten rechts.
+- Würfe anderer erscheinen live: Die Würfel wirbeln bei allen Zuschauenden kurz und landen, danach wandert der Wurf in die Rangliste.
+- Ein ausgewürfeltes Türchen zeigt das Ergebnis: Gewinner\*in, Preis und alle Würfelrunden.
+- Dezenter Link „Admin“ in der Fußzeile.
 
 ## Ablauf pro Türchen
 
-1. **Eintragen:** Wer mitmachen möchte, trägt sich bei einem geöffneten, noch nicht ausgewürfelten Türchen ein.
-2. **Würfeln:** Eingetragene Personen würfeln einmal mit zwei Würfeln. Gewertet wird die Augensumme.
-3. **Auswerten:** Sobald alle gewürfelt haben oder der Admin die Runde schließt:
-   - Höchste Summe eindeutig → Admin markiert die Person als Gewinner\*in.
-   - Mehrere Personen mit der höchsten Summe → Admin startet ein **Stechen**.
-4. **Stechen:** Nur die Personen mit der höchsten Summe der vorherigen Runde würfeln erneut. Bei erneutem Gleichstand startet der Admin ein weiteres Stechen, bis jemand allein vorne liegt. Alle Runden bleiben sichtbar.
-5. **Preis freigeben:** Bis dahin bleibt der Preis verborgen (verpacktes Geschenk). Erst wenn der Admin ihn nach Würfeln und Festlegen der Gewinner\*in freigibt, wird er animiert enthüllt und groß angezeigt, mit Bild, Beschreibung und Link.
-6. **Nächstes Türchen befüllen:** Nach der Freigabe wählt die Gewinner\*in aus den verfügbaren Einträgen der Preisliste den Preis für das nächste Türchen.
+1. **Eintragen:** Wer mitmachen möchte, trägt sich mit Namen ein (der Name wird im Browser gemerkt und vorausgefüllt).
+2. **Freigabe:** Die Würfel sind ausgegraut, bis die Spielleitung „Würfeln freigeben“ klickt. Eintragen geht weiter, bis die Runde geschlossen wird.
+3. **Würfeln:** Eingetragene Personen würfeln einmal mit zwei Würfeln. Gewertet wird die Augensumme. Die Liste sortiert sich live, höchstes Ergebnis oben.
+4. **Auswerten:** Höchste Summe eindeutig → Admin legt die Gewinner\*in fest. Gleichstand → Admin startet ein **Stechen**; die Stechen-Runde ist sofort freigegeben, nur die Gleichstehenden würfeln, bis jemand allein vorne liegt. Alle Runden bleiben sichtbar.
+5. **Öffnen:** Überschrift „[Name] darf das Türchen heute öffnen“. Die Gewinner\*in klickt das große Türchen an, es öffnet sich bei allen live mit dem Effekt dieses Türchens (sechs Effekte: Zittern und Aufspringen, Risse, Schneelawine, Wegfliegen wie Papier, Aufreißen wie Geschenkpapier, Konfetti). Der Admin kann ersatzweise öffnen.
+6. **Preis annehmen:** Der Preis erscheint (Titel, Beschreibung, Bild, „Link zu deinem Preis“). Nur die Gewinner\*in sieht „Preis annehmen“. Danach heißt die Überschrift „[Name] hat dieses Türchen gewonnen“, für alle anderen ist der Preis ausgegraut und vernebelt.
+7. **Nächstes Türchen befüllen:** Die Gewinner\*in zieht einen Preis aus der Preisliste auf das nächste Türchen ohne Preis (oder tippt ihn an) und sieht eine Vorschau, wie das Türchen morgen aussieht. Bis „Türchen schließen“ lässt sich der Preis tauschen, danach ist die Spielaktion abgeschlossen.
 
 ## Preisliste (Befüll-Backend)
 
@@ -53,10 +53,14 @@ Das bestehende Würfeltool wird zu einem Adventskalender umgebaut. Hinter jedem 
 - **Spät ausgewürfelte Türchen:** Wird ein Türchen erst nach seinem Kalendertag ausgewürfelt (z. B. Türchen 5 am 8.), wählt die Gewinner\*in den Preis für das nächste Türchen, das noch keinen Preis hat.
 - **Mehrfachgewinne:** erlaubt, keine Einschränkung.
 - **Art der Preise:** Alle Einträge werden gleich behandelt (Bild, Beschreibung, Link), egal ob Sachpreis oder Video-Link.
-- **Offene Türchen:** Ein Türchen mit Datum bis heute bleibt zum Eintragen und Würfeln offen, bis es eine Gewinner\*in hat.
+- **Nur heute:** Eintragen und Würfeln nur beim heutigen Türchen; vergangene, unentschiedene Türchen öffnet der Admin bei Bedarf.
+- **Gewinner\*in festlegen:** bleibt ein Admin-Klick (nicht automatisch), damit die Spielleitung den Moment steuert.
 
 ## Nicht im Umfang
 
 - Login und Benutzerkonten für Teilnehmende (Name per Eingabe wie bisher).
 - Mehrere Kalender parallel.
 - Bezahlung, Versand oder Budgetverwaltung im Tool.
+- Titel und Bild automatisch aus dem Link holen, Auswahl alternativer Bilder der Webseite (Preise werden von Hand mit Bild-Upload gepflegt).
+- Automatisches Eintragen mit gemerktem Namen (Eintragen bleibt ein Klick).
+- Zweispaltiges Layout der Würfelansicht (Karten bleiben untereinander).

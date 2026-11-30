@@ -20,101 +20,243 @@
   }
 }
 
-/* Preis */
+/* Türchen-Nummer über der Überschrift */
+.door-number {
+  margin: 16px 0 -12px;
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  font-size: .8rem;
+  color: var(--on-page-muted);
+}
+
+/* Türchen und Preis */
 .prize {
   position: relative;
   text-align: center;
   overflow: hidden;
-  .prize-image {
-    max-width: 100%;
-    max-height: 320px;
-    border-radius: 12px;
-    margin-bottom: 12px;
-    object-fit: contain;
-  }
-  .prize-text {
-    white-space: pre-line;
-    margin: 0 0 16px;
-  }
   &.won {
     border: 3px solid var(--accent);
     background: linear-gradient(180deg, var(--accent-soft), var(--card) 60%);
-    h2 {
-      font-size: 1.6rem;
-    }
-  }
-  .won-by {
-    font-size: 1.2rem;
-    margin-bottom: 12px;
   }
 }
 
-.wrapped {
-  width: 140px;
-  margin: 4px auto 8px;
-  .box { fill: var(--sage); }
-  .ribbon { fill: var(--mustard); }
-  .bow { fill: none; stroke: var(--mustard); stroke-width: 6; stroke-linecap: round; }
-  .gift-lid, .gift-body { transform-box: fill-box; transform-origin: 50% 100%; }
-  &.waiting .gift {
-    animation: wobble 1.6s ease-in-out infinite;
+.door-stage {
+  position: relative;
+  .hint {
+    margin: 12px 0 0;
   }
+}
+
+.effect-label {
+  margin: 4px 0 0;
+  font-size: .85rem;
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* Großes Türchen: Kachel aus dem Kalender, aus Stücken (für Risse, Aufreißen) */
+.big-door {
+  position: relative;
+  display: block;
+  width: min(100%, 420px);
+  aspect-ratio: 3 / 2;
+  margin: 4px auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: default;
+  font: inherit;
+  &:disabled {
+    opacity: 1;
+  }
+  &.can-open {
+    cursor: pointer;
+    animation: tempt 1.8s ease-in-out infinite;
+    box-shadow: 0 0 0 4px var(--paper), 0 0 0 8px var(--gold-icon);
+    &:hover {
+      transform: scale(1.03);
+    }
+  }
+  .piece {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  app-door-tile {
+    height: 100%;
+  }
+  .snow-pile, .cracks {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 2;
+  }
+  .cracks {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    path {
+      fill: none;
+      stroke: var(--cream);
+      stroke-width: 1.2;
+      stroke-dasharray: 300;
+      stroke-dashoffset: 300;
+      vector-effect: non-scaling-stroke;
+    }
+  }
+  .snow-pile {
+    left: -6%;
+    right: -6%;
+    top: -70%;
+    height: 80%;
+    border-radius: 50% 50% 18% 18% / 70% 70% 18% 18%;
+    background: radial-gradient(circle at 30% 40%, #fff 0 30%, transparent 31%),
+                radial-gradient(circle at 65% 35%, #fff 0 34%, transparent 35%),
+                linear-gradient(var(--cream), #fff);
+    box-shadow: 0 6px 14px var(--door-shadow);
+  }
+}
+
+/* Opening: lead-in per effect, then the pieces fly off (variables from opening-effects.ts) */
+.big-door.opening {
+  .piece {
+    animation: piece-off .8s cubic-bezier(.5, 0, .75, .4) var(--delay) forwards;
+  }
+  &.effect-shake {
+    animation: door-shake .7s ease-in-out;
+  }
+  &.effect-crack {
+    animation: door-shake .4s ease-in-out;
+    .cracks {
+      opacity: 1;
+      path { animation: crack-draw .6s .1s ease-out forwards; }
+    }
+  }
+  &.effect-avalanche {
+    .snow-pile { animation: snow-fall .55s ease-in forwards; }
+    .piece { animation-name: piece-off-with-snow; }
+  }
+  &.effect-paper .piece {
+    animation-duration: 1.3s;
+    animation-timing-function: cubic-bezier(.3, .1, .6, 1);
+  }
+  &.effect-tear {
+    animation: door-shake .45s ease-in-out;
+  }
+  &.effect-confetti {
+    animation: door-swell .6s ease-in;
+    .piece { animation-duration: .25s; }
+  }
+}
+
+@keyframes tempt {
+  0%, 100% { transform: rotate(0); }
+  10% { transform: rotate(-1.5deg); }
+  20% { transform: rotate(1.5deg); }
+  30% { transform: rotate(0); }
+}
+@keyframes door-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  15% { transform: translateX(-8px) rotate(-2deg); }
+  30% { transform: translateX(8px) rotate(2deg); }
+  45% { transform: translateX(-10px) rotate(-3deg); }
+  60% { transform: translateX(10px) rotate(3deg); }
+  80% { transform: translateX(-4px) rotate(-1deg); }
+}
+@keyframes door-swell {
+  0% { transform: scale(1); }
+  70% { transform: scale(1.12); filter: brightness(1.2); }
+  100% { transform: scale(1.18); filter: brightness(1.5); }
+}
+@keyframes crack-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes snow-fall {
+  0% { opacity: 1; transform: translateY(-60%); }
+  80% { opacity: 1; transform: translateY(62%) scaleY(.9); }
+  100% { opacity: 1; transform: translateY(58%); }
+}
+@keyframes piece-off {
+  to {
+    transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(var(--scale));
+    opacity: 0;
+  }
+}
+@keyframes piece-off-with-snow {
+  0% { transform: none; }
+  to {
+    transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(var(--scale));
+    opacity: 0;
+  }
+}
+
+/* Snow pile follows its door down */
+.big-door.opening.effect-avalanche .snow-pile {
+  animation: snow-fall .55s ease-in forwards, snow-off .8s .65s cubic-bezier(.5, 0, .75, .4) forwards;
+}
+@keyframes snow-off {
+  from { opacity: 1; transform: translateY(58%); }
+  to { opacity: 0; transform: translateY(260%) rotate(6deg); }
 }
 
 .prize-content {
   position: relative;
-}
-
-/* Enthüllung: Geschenk wackelt, Deckel fliegt, Preis erscheint mit Strahlen */
-.revealing {
-  .wrapped {
-    position: absolute;
-    left: 50%;
-    top: 40px;
-    margin-left: -70px;
-    z-index: 2;
-    .gift { animation: shake .9s ease-in-out; }
-    .gift-lid { animation: lid-off .6s .9s ease-in forwards; }
-    .gift-body { animation: body-drop .5s 1.1s ease-in forwards; }
-  }
-  .prize-content {
-    animation: prize-in 1s 1.2s cubic-bezier(.2, 1.4, .4, 1) both;
-  }
-  .rays {
-    position: absolute;
-    left: 50%;
-    top: 160px;
-    width: 640px;
-    height: 640px;
-    margin: -320px 0 0 -320px;
-    z-index: -1;
-    border-radius: 50%;
-    background: repeating-conic-gradient(rgba(224, 176, 74, .35) 0 10deg, transparent 10deg 20deg);
-    mask-image: radial-gradient(circle, #000 20%, transparent 65%);
-    -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 65%);
-    animation: rays 3s 1.2s ease-out both;
+  padding-top: 4px;
+  .accept {
+    margin-top: 16px;
   }
 }
 
-@keyframes wobble {
-  0%, 100% { transform: rotate(0); }
-  25% { transform: rotate(-4deg); }
-  75% { transform: rotate(4deg); }
+/* While the door is still flying off, the prize waits underneath (card keeps the door's height) */
+.prize.just-opened {
+  min-height: 340px;
 }
-@keyframes shake {
-  0%, 100% { transform: translateX(0) rotate(0); }
-  15% { transform: translateX(-6px) rotate(-6deg); }
-  30% { transform: translateX(6px) rotate(6deg); }
-  45% { transform: translateX(-8px) rotate(-8deg); }
-  60% { transform: translateX(8px) rotate(8deg); }
-  75% { transform: translateX(-4px) rotate(-4deg); }
+.just-opened .door-stage {
+  position: absolute;
+  inset: 20px 20px auto;
+  z-index: 3;
 }
-@keyframes lid-off {
-  to { transform: translate(40px, -120px) rotate(35deg); opacity: 0; }
+.just-opened .prize-content {
+  animation: prize-in 1s .9s cubic-bezier(.2, 1.4, .4, 1) both;
 }
-@keyframes body-drop {
-  to { transform: translateY(30px) scale(.8); opacity: 0; }
+.just-opened .rays {
+  position: absolute;
+  left: 50%;
+  top: 160px;
+  width: 640px;
+  height: 640px;
+  margin: -320px 0 0 -320px;
+  z-index: -1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(224, 176, 74, .35) 0 10deg, transparent 10deg 20deg);
+  mask-image: radial-gradient(circle, #000 20%, transparent 65%);
+  -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 65%);
+  animation: rays 3s .9s ease-out both;
 }
+
+/* Accepted: for everyone but the winner the prize sits behind fog */
+.prize-content.fogged {
+  app-prize-view {
+    filter: grayscale(1) blur(3px);
+    opacity: .55;
+  }
+  .fog-label {
+    position: absolute;
+    left: 50%;
+    top: 45%;
+    transform: translate(-50%, -50%);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--forest);
+    color: var(--cream);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
 @keyframes prize-in {
   0% { transform: scale(.2) rotate(-8deg); opacity: 0; }
   100% { transform: scale(1) rotate(0); opacity: 1; }
@@ -126,11 +268,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .revealing *, .wrapped .gift { animation: none !important; }
-  .revealing .wrapped { display: none; }
+  .big-door, .big-door *, .just-opened * { animation: none !important; }
 }
 
 /* Würfeln */
+.mine.waiting {
+  app-die, app-dice-3d, .big-dice {
+    filter: grayscale(1);
+    opacity: .45;
+  }
+}
+
 .mine {
   border: 2px solid var(--primary);
   .mine-name {
@@ -169,35 +317,91 @@
   }
 }
 
-/* Auswahl */
-.pick-grid {
+/* Nächstes Türchen befüllen */
+.pick-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
   margin: 12px 0 16px;
+}
+
+.drop-zone {
+  position: relative;
+  min-height: 160px;
+  padding: 8px;
+  border: 2px dashed var(--muted);
+  border-radius: 14px;
+  transition: border-color .15s ease, background .15s ease;
+  app-door-tile {
+    display: block;
+    aspect-ratio: 3 / 2;
+    height: auto;
+    opacity: .85;
+  }
+  .drop-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--forest);
+    color: var(--cream);
+    font-size: .8rem;
+    white-space: nowrap;
+  }
+  &.over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  &.filled {
+    border-style: solid;
+    border-color: var(--accent);
+  }
+  .preview-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: .8rem;
+    color: var(--muted);
+  }
+}
+
+.pick-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  align-content: start;
+  max-height: 420px;
+  overflow-y: auto;
 }
 
 .pick-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 10px;
+  gap: 6px;
+  padding: 8px;
   border: 2px solid transparent;
   border-radius: 12px;
   background: rgba(0, 0, 0, .04);
-  cursor: pointer;
+  cursor: grab;
   font: inherit;
   color: inherit;
   img {
     width: 100%;
-    height: 90px;
+    height: 72px;
     object-fit: cover;
     border-radius: 8px;
+    pointer-events: none;
   }
-  &.selected {
+  &:hover {
     border-color: var(--primary);
-    background: var(--primary-soft);
+  }
+}
+
+@media (max-width: 600px) {
+  .pick-layout {
+    grid-template-columns: 1fr;
   }
 }
 

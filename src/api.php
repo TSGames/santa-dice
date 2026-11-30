@@ -142,8 +142,10 @@ function nameParam(): string
 
 function emptyDay(): array
 {
-    return ['participants' => [], 'rounds' => [['players' => [], 'rolls' => (object)[], 'closed' => false]],
-        'winner' => null, 'revealed' => false, 'itemId' => null, 'pickedFor' => null];
+    // First round waits for the game master to release rolling ("open")
+    return ['participants' => [], 'rounds' => [['players' => [], 'rolls' => (object)[], 'closed' => false, 'open' => false]],
+        'winner' => null, 'revealed' => false, 'accepted' => false, 'itemId' => null, 'pickedFor' => null,
+        'doorClosed' => false, 'playable' => false];
 }
 
 function normalize(array $data): array
@@ -152,9 +154,19 @@ function normalize(array $data): array
     $data['settings'] = array_merge(['openUntil' => null], $data['settings'] ?? []);
     $days = $data['days'] ?? [];
     for ($d = 1; $d <= DAYS; $d++) {
-        $days[(string)$d] = array_merge(emptyDay(), $days[(string)$d] ?? []);
+        $stored = $days[(string)$d] ?? [];
+        // Data from before accept/close existed: a door with a pick counts as accepted and closed
+        if ($stored && !array_key_exists('accepted', $stored)) {
+            $stored['accepted'] = !empty($stored['pickedFor']);
+        }
+        if ($stored && !array_key_exists('doorClosed', $stored)) {
+            $stored['doorClosed'] = !empty($stored['pickedFor']);
+        }
+        $days[(string)$d] = array_merge(emptyDay(), $stored);
         foreach ($days[(string)$d]['rounds'] as &$round) {
             $round['rolls'] = (object)(array)$round['rolls'];
+            // Rounds from before the release step were open right away
+            $round['open'] = $round['open'] ?? true;
         }
         unset($round);
     }
@@ -188,6 +200,31 @@ function leaders(array $round): array
     }
     $max = max($sums);
     return array_map('strval', array_keys(array_filter($sums, fn($s) => $s === $max)));
+}
+
+/** Only today's door is played, plus past undecided doors the admin opened for playing. */
+function isPlayable(array $data, int $d): bool
+{
+    $day = $data['days'][(string)$d];
+    return !$day['winner'] && ($d === openUntil($data) || ($day['playable'] && $d <= openUntil($data)));
+}
+
+/** Winner (by name) or admin may act for the winner: open the door, accept, close. */
+function requireWinnerOrAdmin(array $day): void
+{
+    if (isAdmin()) {
+        return;
+    }
+    $name = (string)(input()['name'] ?? '');
+    if (!$day['winner'] || $day['winner'] !== $name) {
+        fail(403, 'only the winner can do this');
+    }
+}
+
+/** Day the winner of $d fills: the one picked before, else the next one without a prize. */
+function pickTarget(array $data, int $d): ?int
+{
+    return $data['days'][(string)$d]['pickedFor'] ?: nextDayWithoutItem($data, $d);
 }
 
 function nextDayWithoutItem(array $data, int $from): ?int
@@ -230,8 +267,10 @@ function calendar(array $data): array
         if ($isOpen) {
             $round = $day['rounds'][count($day['rounds']) - 1];
             $item = publicItem(findItem($data, $day['itemId']));
+            $filling = $day['accepted'] && !$day['doorClosed'];
+            $picked = $filling && $day['pickedFor'] ? publicItem(findItem($data, $data['days'][(string)$day['pickedFor']]['itemId'])) : null;
             $entry += [
-                // Preis erst nach Freigabe durch den Admin sichtbar
+                // Preis erst sichtbar, wenn das Türchen geöffnet ist
                 'item' => $day['revealed'] ? $item : null,
                 'hasItem' => (bool)$item,
                 'preview' => isAdmin() && !$day['revealed'] ? $item : null,
@@ -240,7 +279,12 @@ function calendar(array $data): array
                 'rounds' => $day['rounds'],
                 'winner' => $day['winner'],
                 'pickedFor' => $day['pickedFor'],
-                'pickTarget' => $day['revealed'] && !$day['pickedFor'] ? nextDayWithoutItem($data, $d) : null,
+                'accepted' => $day['accepted'],
+                'doorClosed' => $day['doorClosed'],
+                'playable' => isPlayable($data, $d),
+                // While the winner fills the next door: target and current choice (preview "as tomorrow")
+                'pickTarget' => $filling ? pickTarget($data, $d) : null,
+                'pickedItem' => $picked,
                 'roundComplete' => roundResult($round) !== null,
                 'leaders' => leaders($round),
             ];
@@ -320,6 +364,7 @@ switch ($action) {
         $day = &$data['days'][(string)$d];
         if ($d > $open) fail(409, 'door not open yet');
         if ($day['winner']) fail(409, 'door already decided');
+        if (!isPlayable($data, $d)) fail(409, 'door not playable');
         if (count($day['rounds']) > 1 || $day['rounds'][0]['closed']) fail(409, 'round already closed');
         if (!in_array($name, $day['participants'], true)) {
             $day['participants'][] = $name;
@@ -335,8 +380,10 @@ switch ($action) {
         $day = &$data['days'][(string)$d];
         if ($d > $open) fail(409, 'door not open yet');
         if ($day['winner']) fail(409, 'door already decided');
+        if (!isPlayable($data, $d)) fail(409, 'door not playable');
         $round = &currentRound($day);
         if ($round['closed']) fail(409, 'round closed');
+        if (!$round['open']) fail(409, 'rolling not released');
         if (!in_array($name, $round['players'], true)) fail(409, 'not a player in this round');
         if (isset($round['rolls']->$name)) fail(409, 'already rolled');
         $roll = [random_int(1, 6), random_int(1, 6)];
@@ -353,19 +400,20 @@ switch ($action) {
         $day = &$data['days'][(string)$d];
         if ($day['winner'] !== $name) fail(403, 'only the winner can pick');
         if (!$day['revealed']) fail(409, 'prize not revealed yet');
-        if ($day['pickedFor']) fail(409, 'already picked');
-        $target = nextDayWithoutItem($data, $d);
+        if (!$day['accepted']) fail(409, 'prize not accepted yet');
+        if ($day['doorClosed']) fail(409, 'door already closed');
+        $target = pickTarget($data, $d);
         if (!$target) fail(409, 'no door left to fill');
-        $found = false;
-        foreach ($data['items'] as &$item) {
-            if ($item['id'] === $itemId) {
-                if ($item['assignedDay']) fail(409, 'item already assigned');
-                $item['assignedDay'] = $target;
-                $found = true;
-            }
+        $item = findItem($data, $itemId);
+        if (!$item) fail(404, 'item not found');
+        if ($item['assignedDay'] && $item['assignedDay'] !== $target) fail(409, 'item already assigned');
+        // Until the door is closed the winner may swap: the earlier choice becomes free again
+        $previous = $day['pickedFor'] ? $data['days'][(string)$target]['itemId'] : null;
+        foreach ($data['items'] as &$entry) {
+            if ($entry['id'] === $previous) $entry['assignedDay'] = null;
+            if ($entry['id'] === $itemId) $entry['assignedDay'] = $target;
         }
-        unset($item);
-        if (!$found) fail(404, 'item not found');
+        unset($entry);
         $data['days'][(string)$target]['itemId'] = $itemId;
         $day['pickedFor'] = $target;
         unset($day);
@@ -379,7 +427,58 @@ switch ($action) {
             array_filter($data['items'], fn($i) => !$i['assignedDay'])))];
         break;
 
+    // --- Gewinner*in (oder Admin als Ersatz) ---------------------------------
+
+    case 'open-door':
+        $d = dayParam();
+        $day = &$data['days'][(string)$d];
+        if (!$day['winner']) fail(409, 'no winner yet');
+        requireWinnerOrAdmin($day);
+        $day['revealed'] = true;
+        unset($day);
+        $save();
+        break;
+
+    case 'accept':
+        $d = dayParam();
+        $day = &$data['days'][(string)$d];
+        requireWinnerOrAdmin($day);
+        if (!$day['revealed']) fail(409, 'prize not revealed yet');
+        $day['accepted'] = true;
+        unset($day);
+        $save();
+        break;
+
+    case 'close-door':
+        $d = dayParam();
+        $day = &$data['days'][(string)$d];
+        requireWinnerOrAdmin($day);
+        if (!$day['accepted']) fail(409, 'prize not accepted yet');
+        if (!$day['pickedFor']) fail(409, 'next door not filled yet');
+        $day['doorClosed'] = true;
+        unset($day);
+        $save();
+        break;
+
     // --- Admin --------------------------------------------------------------
+
+    case 'release':
+        requireAdmin();
+        $d = dayParam();
+        $round = &currentRound($data['days'][(string)$d]);
+        if ($round['closed']) fail(409, 'round closed');
+        $round['open'] = true;
+        unset($round);
+        $save();
+        break;
+
+    case 'playable':
+        requireAdmin();
+        $d = dayParam();
+        if ($d > $open) fail(409, 'door not open yet');
+        $data['days'][(string)$d]['playable'] = (bool)(input()['value'] ?? true);
+        $save();
+        break;
 
     case 'close':
         requireAdmin();
@@ -415,7 +514,8 @@ switch ($action) {
         $round = &currentRound($day);
         $round['closed'] = true;
         unset($round);
-        $day['rounds'][] = ['players' => $leaders, 'rolls' => (object)[], 'closed' => false];
+        // Starting a tiebreak also releases rolling for it
+        $day['rounds'][] = ['players' => $leaders, 'rolls' => (object)[], 'closed' => false, 'open' => true];
         unset($day);
         $save();
         break;
@@ -447,7 +547,8 @@ switch ($action) {
         $d = dayParam();
         $itemId = $data['days'][(string)$d]['itemId'];
         $pickedFor = $data['days'][(string)$d]['pickedFor'];
-        $data['days'][(string)$d] = array_merge(emptyDay(), ['itemId' => $itemId, 'pickedFor' => $pickedFor]);
+        // Keeps its prize and an earlier pick for the next door (then that door stays filled)
+        $data['days'][(string)$d] = array_merge(emptyDay(), ['itemId' => $itemId, 'pickedFor' => $pickedFor, 'doorClosed' => (bool)$pickedFor]);
         $save();
         break;
 

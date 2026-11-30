@@ -29,7 +29,7 @@ npm run backend:reset  # Backend stoppen und Daten-Volume löschen
 
 Das Dev-Backend setzt „heute“ fest auf `2026-12-08` (`FAKE_TODAY`, überschreibbar: `FAKE_TODAY=2026-12-15 npm run backend`) und nutzt das Admin-Token `dev` (Admin-Bereich: `/#/admin`).
 
-`dev/seed.json` deckt alle Türchen-Zustände ab (entschieden und freigegeben, nach Stechen entschieden, Gewinner*in fest aber Preis noch nicht freigegeben (Türchen 3), Gleichstand, eindeutig wartend, laufend, heute, gesperrt). Bei Änderungen am Datenmodell mitpflegen.
+`dev/seed.json` deckt alle Türchen-Zustände ab: 1 und 2 abgeschlossen (2 nach Stechen), 3 Gewinner\*in darf öffnen, 4 geöffnet aber nicht angenommen, 5 Gleichstand (vergangen, vom Admin zum Würfeln geöffnet), 6 eindeutig wartend, 7 angenommen und nächstes Türchen befüllt aber nicht geschlossen, 8 heute mit Eingetragenen vor der Würfel-Freigabe, ab 9 gesperrt. Bei Änderungen am Datenmodell mitpflegen.
 
 E2E-Tests (Playwright, `e2e/`): `npm run e2e` baut für Production und testet gegen `php -S` mit eigenem Datenverzeichnis `e2e/.data` (bei jedem Start geleert, „heute“ = `2026-12-08`). Abgedeckt: kompletter Ablauf mit 10 Teilnehmenden in parallelen Browsern, WebGL-Effekte an (erzwungen) und aus (Rückfall), parallele API-Zugriffe (Lock, doppelte Würfe, doppelte Auswahl), Stechen, Admin-Override, Admin-Token, Upload-Limit. In der CI laufen sie vor dem Docker-Build.
 
@@ -64,11 +64,13 @@ Aufbau zusammengefasst:
     "5": {
       "itemId": "…" | null,
       "participants": ["…"],
-      "rounds": [ { "players": ["…"], "rolls": { "<name>": [3, 6] } } ],
-      "closed": false,
+      "rounds": [ { "players": ["…"], "rolls": { "<name>": [3, 6] }, "closed": false, "open": false } ],
       "winner": "…" | null,
       "revealed": false,
-      "nextPickedBy": "…" | null
+      "accepted": false,
+      "pickedFor": 6 | null,
+      "doorClosed": false,
+      "playable": false
     }
   }
 }
@@ -83,9 +85,11 @@ Beim Umbau den alten Datenstand (flache Liste `[{name, number}]`) nicht migriere
 | `calendar` | alle | Tage mit Status, bis heute inkl. Preis und Ergebnis, künftige ohne Preis |
 | `join` | alle | bei einem geöffneten, noch nicht ausgewürfelten Türchen eintragen |
 | `roll` | eingetragene | in der aktuellen Runde würfeln (Server würfelt) |
-| `pick` | Gewinner\*in | Eintrag fürs nächste Türchen zuordnen |
+| `open-door`, `accept`, `close-door` | Gewinner\*in (oder Admin) | Türchen öffnen, Preis annehmen, Spielaktion abschließen |
+| `pick` | Gewinner\*in | Eintrag fürs nächste Türchen zuordnen, bis `close-door` tauschbar |
 | `open-until` | Admin | geöffnete Türchen manuell festlegen (`value` 0–24), `null` = nach Datum |
-| `close`, `winner`, `tiebreak`, `reveal`, `day-reset` | Admin | Runde schließen, Gewinner\*in setzen, Stechen starten, Preis freigeben, Türchen zurücksetzen |
+| `release`, `playable` | Admin | Würfeln freigeben, vergangenes Türchen zum Würfeln öffnen |
+| `close`, `winner`, `tiebreak`, `reveal`, `day-reset` | Admin | Runde schließen, Gewinner\*in setzen, Stechen starten (sofort freigegeben), Türchen öffnen (wie `open-door`), Türchen zurücksetzen |
 | `items`, `item-save`, `item-delete`, `upload`, `assign` | Admin | Preisliste pflegen, Bild hochladen, Preis manuell zuordnen |
 
 Schreibende Aktionen per POST.
@@ -93,12 +97,13 @@ Schreibende Aktionen per POST.
 ### Regeln, die der Server erzwingt (nicht nur das Frontend)
 
 - Geöffnet sind die Türchen bis zum Datum, oder bis zum Wert, den der Admin per `open-until` festgelegt hat.
-- `join`/`roll` sind für jedes Türchen mit Datum ≤ heute offen, solange es keine Gewinner\*in hat. Datum kommt vom Server, nicht vom Client.
+- `join`/`roll` nur beim heutigen Türchen (höchstes geöffnetes) oder bei Türchen mit `playable`, solange es keine Gewinner\*in hat. Datum kommt vom Server, nicht vom Client.
+- `roll` erst nach `release` (Runde `open`). Stechen-Runden starten freigegeben.
 - Pro Runde ein Wurf pro Person. Würfeln nur für Spieler\*innen der aktuellen Runde.
 - `winner` nur bei eindeutiger Höchstsumme, `tiebreak` nur bei Gleichstand. Die neue Runde enthält nur die Gleichstehenden.
 - Ein Eintrag kann nur einem Türchen zugeordnet werden. `pick` nur durch die Gewinner\*in eines Türchens, einmal pro Gewinn, für das nächste Türchen ohne Preis.
 - Künftige Türchen liefern keinen Preis aus. Offene Türchen liefern den Preis erst nach `reveal` aus (Admin bekommt vorher `preview`).
-- `reveal` nur mit Gewinner\*in, `pick` erst nach `reveal`.
+- `open-door` nur mit Gewinner\*in, `accept` erst nach dem Öffnen, `pick` erst nach `accept`, `close-door` erst nach einem `pick`; danach kein `pick` mehr. Gewinner\*in per Name, Admin per Token.
 - Alle Einträge sind gleichartig (Bild, Beschreibung, Link). Keine Typunterscheidung zwischen Sachpreis und Video o. Ä.
 - Admin-Aktionen erfordern ein Token aus der Umgebungsvariable `ADMIN_TOKEN` (Header). Der bisherige Mechanismus „Name = Admin“ entfällt.
 - Uploads: nur Bildtypen (jpeg, png, webp, gif), Größenlimit, Dateiname serverseitig aus der ID, nie aus dem Upload.
@@ -107,6 +112,6 @@ Schreibende Aktionen per POST.
 
 - Kalenderansicht mit 24 Türchen nach `docs/design-adventskalender.png`. `DoorTileComponent` hält Farbe und Motiv je Türchen. Reihenfolge bei jedem Aufruf zufällig, stabil während die Seite offen ist.
 - Farben und Schriften als CSS-Variablen in `src/styles.scss` (inkl. Material-Theme), keine Farbwerte direkt in Komponenten.
-- Türchen-Detail: Eintragen, Würfeln (bestehender Flow mit `DieComponent`), Rundenübersicht inkl. Stechen, verpacktes Geschenk bis zur Freigabe, Enthüllungs-Animation nur bei live beobachteter Freigabe.
+- Türchen-Detail: Überschrift je Zustand, großes Türchen (`DoorTileComponent`), das die Gewinner\*in per Klick öffnet. Öffnungseffekt je Türchen aus `door/opening-effects.ts` (sechs Effekte), nur bei live beobachtetem Öffnen. Eintragen, Würfeln (ausgegraut bis zur Freigabe), Rundenübersicht inkl. Stechen. `PrizeViewComponent` zeigt Preise einheitlich (Türchen, Vorschau beim Befüllen, Admin-Vorschau).
 - Admin-Bereich als eigene Route `/admin` (Token-Eingabe, Speicherung im `localStorage`).
 - Listen immer mit `trackBy` rendern und abgeleitete Daten nur bei neuen Server-Daten berechnen (nicht in Gettern, die neue Objekte erzeugen), sonst baut `*ngFor` DOM und Würfel ständig neu auf.

@@ -1,8 +1,8 @@
 <section class=frame data-snow [class.lights]="fx.enabled$ | async">
   <header class=head>
     <div>
-      <h1>OER-Adventskalender</h1>
-      <p class=subtitle>Kleine Überraschungen für eine große Community</p>
+      <h1>edu-sharing Adventskalender</h1>
+      <p class=subtitle>Kleine Überraschungen für das Team</p>
     </div>
     <app-tree *ngIf="fx.enabled$ | async; else decoSvg" class="deco tree" [count]="(view$ | async)?.openUntil ?? 0"></app-tree>
     <ng-template #decoSvg>
@@ -35,8 +35,9 @@
           </ng-container>
           <ng-template #badge>
             <span class=badge *ngIf="d.winner">🏆 {{d.winner}}</span>
-            <span class="badge cta" *ngIf="!d.winner">{{d.participants?.length ? d.participants!.length + ' dabei' : 'Jetzt würfeln'}}</span>
+            <span class="badge cta" *ngIf="!d.winner && d.playable">{{d.participants?.length ? d.participants!.length + ' dabei' : 'Jetzt würfeln'}}</span>
           </ng-template>
+          <span class=today-tag *ngIf="d.day === view.openUntil">Heute</span>
           </div>
         </a>
         <ng-template #lockedDoor>
@@ -45,7 +46,9 @@
                (click)="nudge(d.day, view.today)" (keydown.enter)="nudge(d.day, view.today)"
                [attr.aria-label]="'Türchen ' + d.day + ', noch geschlossen'">
             <app-door-tile [day]="d.day"></app-door-tile>
-            <span class=lock aria-hidden="true">🔒</span>
+            <span class=lock aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+            </span>
             <span class=nudge role=status *ngIf="nudged?.day === d.day">{{nudged!.text}}</span>
           </div>
         </ng-template>
@@ -60,5 +63,8 @@
     <app-icicles></app-icicles>
   </ng-container>
 
-  <footer class=foot>edu-sharing.net e.V. und metaVentis wünschen eine magische Weihnachtszeit</footer>
+  <footer class=foot>
+    <span>edu-sharing.net e.V. und metaVentis wünschen eine magische Weihnachtszeit</span>
+    <a routerLink="/admin" class=admin-link>Admin</a>
+  </footer>
 </section>

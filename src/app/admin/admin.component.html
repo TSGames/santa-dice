@@ -64,6 +64,15 @@
     </form>
   </section>
 
+  <!-- Vorschau: so sieht die Gewinner*in den Preis nach dem Öffnen -->
+  <section class="card preview" *ngIf="previewItem">
+    <h2>Vorschau <span class=count>so erscheint der Preis im geöffneten Türchen</span></h2>
+    <app-prize-view [item]="previewItem"></app-prize-view>
+    <div class=actions>
+      <button mat-button (click)="previewItem = null">Schließen</button>
+    </div>
+  </section>
+
   <!-- Liste -->
   <section class=card>
     <h2>Preisliste <span class=count>{{freeCount}} frei von {{items.length}}</span></h2>
@@ -78,6 +87,7 @@
           <a *ngIf="i.link" [href]="i.link" target="_blank" rel="noopener" class=link>{{i.link}}</a>
         </div>
         <div class=item-actions>
+          <button mat-button (click)="previewItem = i">Vorschau</button>
           <button mat-button (click)="edit(i)">Bearbeiten</button>
           <button mat-button color="warn" (click)="remove(i)" [disabled]="!!i.assignedDay || busy"
                   [title]="i.assignedDay ? 'Hängt an einem Türchen' : ''">Löschen</button>

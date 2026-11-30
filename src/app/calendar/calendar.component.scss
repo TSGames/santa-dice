@@ -93,12 +93,9 @@ hr {
     animation: pulse 2.4s ease-in-out infinite;
   }
 
+  /* Gesperrt: volle Farbe wie in der Vorlage, erkennbar am Schloss-Kästchen */
   &.locked {
     cursor: pointer;
-    app-door-tile {
-      opacity: .45;
-      filter: saturate(.6);
-    }
     &.shake {
       animation: shake .5s ease;
       .lock { animation: lock-hop .5s ease; }
@@ -217,12 +214,47 @@ hr {
   50% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 9px rgba(224, 176, 74, .45); }
 }
 
-.lock {
+/* Schloss und „Heute“ als weiße Kästchen unten rechts (nach Vorlage) */
+.lock, .today-tag {
   position: absolute;
-  right: 6px;
-  top: 4px;
+  right: 7px;
+  bottom: 7px;
+  z-index: 1;
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: 0 1px 3px var(--door-shadow);
+}
+
+.lock {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--forest);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+}
+
+.today-tag {
+  padding: 2px 8px;
+  font-size: .75rem;
+  font-weight: 700;
+  color: var(--forest);
+}
+
+.admin-link {
+  font-weight: 400;
   font-size: .8rem;
-  opacity: .7;
+  color: var(--muted);
+  text-decoration: none;
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .badge {
@@ -287,6 +319,10 @@ hr {
 }
 
 .foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
   margin-top: 20px;
   font-weight: 700;
   font-size: .95rem;

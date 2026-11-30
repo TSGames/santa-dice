@@ -62,7 +62,7 @@
       "description": "Der Weihnachtsfilm-Klassiker zum Streamen.",
       "link": "https://example.com/film",
       "image": "uploads/film.png",
-      "assignedDay": null
+      "assignedDay": 7
     },
     {
       "id": "tee",
@@ -70,7 +70,7 @@
       "description": "Drei Sorten Tee mit Gewürzen.",
       "link": "https://example.com/tee",
       "image": "uploads/tee.png",
-      "assignedDay": null
+      "assignedDay": 4
     },
     {
       "id": "muetze",
@@ -78,7 +78,7 @@
       "description": "Warm und ein bisschen albern.",
       "link": "https://example.com/muetze",
       "image": "uploads/muetze.png",
-      "assignedDay": null
+      "assignedDay": 9
     }
   ],
   "days": {
@@ -115,7 +115,9 @@
       "winner": "Anna",
       "itemId": "tasse",
       "pickedFor": 2,
-      "revealed": true
+      "revealed": true,
+      "accepted": true,
+      "doorClosed": true
     },
     "2": {
       "participants": [
@@ -173,7 +175,9 @@
       "winner": "Ben",
       "itemId": "socken",
       "pickedFor": 3,
-      "revealed": true
+      "revealed": true,
+      "accepted": true,
+      "doorClosed": true
     },
     "3": {
       "participants": [
@@ -237,7 +241,8 @@
       "winner": null,
       "itemId": "schoko",
       "pickedFor": null,
-      "revealed": false
+      "revealed": false,
+      "playable": true
     },
     "6": {
       "participants": [
@@ -291,21 +296,32 @@
           ],
           "rolls": {
             "Anna": [
-              3,
-              4
+              4,
+              3
+            ],
+            "Ben": [
+              6,
+              6
             ],
             "Carla": [
               5,
               1
+            ],
+            "Dieter": [
+              2,
+              2
             ]
           },
-          "closed": false
+          "closed": true,
+          "open": true
         }
       ],
-      "winner": null,
-      "itemId": null,
-      "pickedFor": null,
-      "revealed": false
+      "winner": "Ben",
+      "revealed": true,
+      "accepted": true,
+      "itemId": "film",
+      "pickedFor": 9,
+      "doorClosed": false
     },
     "8": {
       "participants": [
@@ -319,13 +335,55 @@
             "Greta"
           ],
           "rolls": {},
-          "closed": false
+          "closed": false,
+          "open": false
         }
       ],
       "winner": null,
       "itemId": "kerze",
       "pickedFor": null,
       "revealed": false
+    },
+    "4": {
+      "participants": [
+        "Hans",
+        "Ida",
+        "Jonas"
+      ],
+      "rounds": [
+        {
+          "players": [
+            "Hans",
+            "Ida",
+            "Jonas"
+          ],
+          "rolls": {
+            "Hans": [
+              6,
+              5
+            ],
+            "Ida": [
+              3,
+              4
+            ],
+            "Jonas": [
+              2,
+              6
+            ]
+          },
+          "closed": true,
+          "open": true
+        }
+      ],
+      "winner": "Hans",
+      "revealed": true,
+      "accepted": false,
+      "itemId": "tee",
+      "pickedFor": null,
+      "doorClosed": false
+    },
+    "9": {
+      "itemId": "muetze"
     }
   }
 }

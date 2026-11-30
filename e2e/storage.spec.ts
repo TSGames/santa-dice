@@ -58,6 +58,7 @@ test('a roll writes only days.json and leaves no temp files', async ({request}) 
   };
   const base = `http://127.0.0.1:${PORT}/api.php`;
   await request.post(`${base}?action=join`, {data: {day: 8, name: 'Speichertest'}});
+  await request.post(`${base}?action=release`, {data: {day: 8}, headers: {'X-Admin-Token': 'storage-admin'}});
   const res = await request.post(`${base}?action=roll`, {data: {day: 8, name: 'Speichertest'}});
   expect(res.ok()).toBe(true);
 

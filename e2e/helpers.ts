@@ -15,6 +15,19 @@ export async function api(request: APIRequestContext, action: string, body: obje
   return json;
 }
 
+/**
+ * Prepares a door for playing in tests: "today" is the 8th, so other doors are opened by the admin
+ * (playable exception). Releasing rolling is a separate step, see release().
+ */
+export async function makePlayable(request: APIRequestContext, day: number) {
+  await api(request, 'playable', {day, value: true}, true);
+}
+
+/** Game master releases rolling for the current round. */
+export async function release(request: APIRequestContext, day: number) {
+  await api(request, 'release', {day}, true);
+}
+
 /** Same as api(), but returns the HTTP status and error instead of throwing. */
 export async function apiStatus(request: APIRequestContext, action: string, body: object = {}, admin = false) {
   const res = await request.post(`/api.php?action=${action}`, {
@@ -55,12 +68,12 @@ export async function closeAll(contexts: BrowserContext[]) {
   await Promise.all(contexts.map((c) => c.close()));
 }
 
-/** Joins via the door page form. */
-export async function joinViaUi(page: Page, day: number, name: string) {
+/** Joins via the door page form; by default expects rolling to be released already. */
+export async function joinViaUi(page: Page, day: number, name: string, released = true) {
   await page.goto(`/#/tuer/${day}`);
   await page.locator('input[name=name]').fill(name);
   await page.getByRole('button', {name: 'Eintragen'}).click();
-  await expect(page.getByRole('button', {name: 'Würfeln!'})).toBeVisible();
+  await expect(page.getByRole('button', {name: released ? 'Würfeln!' : 'Warte auf Freigabe'})).toBeVisible();
 }
 
 /** Rolls via the door page and waits until the own result is shown. */

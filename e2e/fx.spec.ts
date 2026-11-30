@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, calendarDay, newUser } from './helpers';
+import { api, calendarDay, makePlayable, newUser, release } from './helpers';
 
 /**
  * WebGL effects are optional. Headless Chromium renders WebGL in software, so by default the
@@ -22,7 +22,9 @@ test('without fast WebGL the plain fallback is used', async ({browser}) => {
 
 test('forced on: aurora, snow layers, lights, icicles, frost and tree render, shooting stars can be caught, 3D dice land on the server result', async ({browser, request}) => {
   const name = 'Effekt';
+  await makePlayable(request, DAY);
   await api(request, 'join', {day: DAY, name});
+  await release(request, DAY);
   const context = await browser.newContext();
   await context.addInitScript((n) => {
     localStorage.setItem('fx', 'on');

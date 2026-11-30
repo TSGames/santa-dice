@@ -6,6 +6,7 @@ import { LAND_MS } from '../die.component';
 import { SnowService } from '../snow.service';
 import { Dice3dComponent } from '../fx/dice3d.component';
 import { FxService } from '../fx/fx.service';
+import { effectForDay, OPENING_MS, OpeningEffect } from './opening-effects';
 
 export interface RankedRoll {
   name: string;
@@ -21,6 +22,8 @@ interface RoundView {
   ranking: RankedRoll[];
   waiting: string[];
   closed: boolean;
+  /** Rolling released by the game master. */
+  open: boolean;
 }
 
 /** Wurf einer anderen Person, der gerade live animiert wird. */
@@ -62,7 +65,13 @@ export class DoorComponent implements OnDestroy {
   shownSum: number | null = null;
 
   available: Item[] | null = null;
-  selectedItem: Item | null = null;
+  /** A prize is dragged over the drop zone of the next door. */
+  dragOver = false;
+
+  /** Headline and hint under the big door, derived from the door state in update(). */
+  headline = '';
+  doorHint = '';
+  effect: OpeningEffect = effectForDay(1);
 
   /** Physical 3D dice instead of the CSS dice (WebGL only, falls back on any error). */
   use3d: boolean;
@@ -76,8 +85,8 @@ export class DoorComponent implements OnDestroy {
   private liveTimers: any[] = [];
 
   confetti: { x: number, delay: number, duration: number, color: string, rotate: number }[] = [];
-  /** Enthüllungs-Animation läuft (nur wenn die Freigabe live beobachtet wird). */
-  revealing = false;
+  /** Opening effect runs (only when the opening is watched live). */
+  opening = false;
   private seen: { day: number, revealed: boolean } | null = null;
   private sub: Subscription;
   private fxSub: Subscription;
@@ -113,12 +122,22 @@ export class DoorComponent implements OnDestroy {
 
   get canJoin() {
     const d = this.day;
-    return !!d?.open && !d.winner && d.rounds?.length === 1 && !d.rounds[0].closed && !this.joined;
+    return !!d?.open && !!d.playable && !d.winner && d.rounds?.length === 1 && !d.rounds[0].closed && !this.joined;
   }
 
+  /** Own turn in the current round (the dice stay greyed out until the game master releases rolling). */
   get canRoll() {
     const r = this.current;
-    return !this.decided && !!r && !r.closed && r.players.includes(this.me) && !this.myCurrentRoll;
+    return !this.decided && !!this.day?.playable && !!r && !r.closed && r.players.includes(this.me) && !this.myCurrentRoll;
+  }
+
+  get released() {
+    return !!this.current?.open;
+  }
+
+  /** The winner opens the door by clicking it. */
+  get canOpen() {
+    return this.isWinner && !this.day?.revealed;
   }
 
   get myCurrentRoll(): RankedRoll | undefined {
@@ -197,14 +216,44 @@ export class DoorComponent implements OnDestroy {
     this.available = await this.api.available();
   }
 
-  async pick() {
-    if (!this.selectedItem || !this.day) {
+  /** Puts a prize into the next door; can be swapped until the door is closed. */
+  async pick(item: Item) {
+    if (!this.day) {
       return;
     }
-    await this.run(() => this.api.pick(this.day!.day, this.me, this.selectedItem!.id));
+    await this.run(async () => {
+      await this.api.pick(this.day!.day, this.me, item.id);
+      await this.loadAvailable();
+    });
   }
 
-  async admin(action: 'close' | 'winner' | 'tiebreak' | 'reveal' | 'day-reset') {
+  onDragStart(event: DragEvent, item: Item) {
+    event.dataTransfer?.setData('text/plain', item.id);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+    }
+  }
+
+  onDrop(event: DragEvent) {
+    event.preventDefault();
+    this.dragOver = false;
+    const id = event.dataTransfer?.getData('text/plain');
+    const item = this.available?.find((i) => i.id === id);
+    if (item) {
+      this.pick(item);
+    }
+  }
+
+  /** Winner actions; the admin can stand in for an absent winner. */
+  async winnerAction(action: 'open-door' | 'accept' | 'close-door') {
+    await this.run(() => this.api.winnerAction(action, this.day!.day, this.me));
+  }
+
+  async setPlayable(value: boolean) {
+    await this.run(() => this.api.setPlayable(this.day!.day, value));
+  }
+
+  async admin(action: 'close' | 'winner' | 'tiebreak' | 'release' | 'day-reset') {
     if (action === 'day-reset' && !confirm('Alle Teilnahmen und Würfe dieses Türchens löschen?')) {
       return;
     }
@@ -249,9 +298,13 @@ export class DoorComponent implements OnDestroy {
     if (day?.winner && this.isWinner && day.pickTarget && !this.available) {
       this.loadAvailable();
     }
-    // Enthüllung nur animieren, wenn die Freigabe live passiert, nicht beim Öffnen eines alten Türchens
+    if (day) {
+      this.effect = effectForDay(day.day);
+      this.updateTexts(day);
+    }
+    // Opening effect only when the opening happens live, not when visiting an old door
     if (day && this.seen?.day === day.day && !this.seen.revealed && day.revealed) {
-      this.playReveal();
+      this.playOpening();
     }
     this.seen = day ? {day: day.day, revealed: !!day.revealed} : null;
   }
@@ -313,6 +366,7 @@ export class DoorComponent implements OnDestroy {
       ranking: rolls,
       waiting: round.players.filter((p) => !rolled.has(p)),
       closed: round.closed,
+      open: round.open !== false,
     };
   }
 
@@ -326,10 +380,29 @@ export class DoorComponent implements OnDestroy {
     requestAnimationFrame(tick);
   }
 
-  private playReveal() {
-    this.revealing = true;
-    setTimeout(() => this.celebrate(), 1300);
-    setTimeout(() => this.revealing = false, 4200);
+  private updateTexts(day: Day) {
+    const winner = day.winner;
+    if (!winner) {
+      this.headline = `Türchen ${day.day}`;
+      this.doorHint = day.playable ? 'Würfelt aus, wer das Türchen öffnen darf.' : 'Heute wird ein anderes Türchen gespielt.';
+    } else if (!day.accepted) {
+      this.headline = `${winner} darf das Türchen heute öffnen`;
+      this.doorHint = this.isWinner ? 'Klick auf das Türchen, um es zu öffnen!' : `Gleich öffnet ${winner} das Türchen.`;
+    } else {
+      this.headline = `${winner} hat dieses Türchen gewonnen`;
+      this.doorHint = '';
+    }
+  }
+
+  private playOpening() {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    this.opening = true;
+    if (this.effect.name === 'confetti') {
+      setTimeout(() => this.celebrate(), 550);
+    }
+    setTimeout(() => this.opening = false, OPENING_MS);
   }
 
   private celebrate() {
