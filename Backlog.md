@@ -61,6 +61,6 @@ Team-Adventskalender für die tägliche Videokonferenz um 12 Uhr: Die Spielleitu
 - Login und Benutzerkonten für Teilnehmende (Name per Eingabe wie bisher).
 - Mehrere Kalender parallel.
 - Bezahlung, Versand oder Budgetverwaltung im Tool.
-- Titel und Bild automatisch aus dem Link holen, Auswahl alternativer Bilder der Webseite (Preise werden von Hand mit Bild-Upload gepflegt).
+- Titel und Bild automatisch aus dem Link holen, Auswahl alternativer Bilder der Webseite: bewusst kein Abruf externer Server durch den Server (Sicherheit). Preise werden von Hand mit Bild-Upload gepflegt.
 - Automatisches Eintragen mit gemerktem Namen (Eintragen bleibt ein Klick).
 - Zweispaltiges Layout der Würfelansicht (Karten bleiben untereinander).
