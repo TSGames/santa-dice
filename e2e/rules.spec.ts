@@ -74,3 +74,43 @@ test('uploads above 500 KB are rejected', async ({request}) => {
   });
   expect(res.status()).toBe(413);
 });
+
+test('door reset can also undo the pick for the next door without touching the prize list', async ({request}) => {
+  const day = 20;
+  await api(request, 'open-until', {value: 22}, true);
+  try {
+    const [own, picked] = (await Promise.all([
+      api(request, 'item-save', {title: 'Reset-Preis'}, true),
+      api(request, 'item-save', {title: 'Reset-Auswahl'}, true),
+    ])).map((r) => r.id);
+    await api(request, 'assign', {day, itemId: own}, true);
+    await makePlayable(request, day);
+    await api(request, 'join', {day, name: 'Rita'});
+    await release(request, day);
+    await api(request, 'roll', {day, name: 'Rita'});
+    await api(request, 'winner', {day}, true);
+    await api(request, 'open-door', {day, name: 'Rita'});
+    await api(request, 'accept', {day, name: 'Rita'});
+    await api(request, 'pick', {day, name: 'Rita', itemId: picked});
+    await api(request, 'close-door', {day, name: 'Rita'});
+    const target = (await calendarDay(request, day)).pickedFor;
+
+    // Plain reset keeps the pick: the next door stays filled
+    await api(request, 'day-reset', {day}, true);
+    let d = await calendarDay(request, day);
+    expect(d.pickedFor).toBe(target);
+    expect(d.doorClosed).toBe(true);
+
+    // Reset with the option: next door empty, picked prize free again, nothing deleted
+    await api(request, 'day-reset', {day, undoPick: true}, true);
+    d = await calendarDay(request, day);
+    expect(d.pickedFor).toBeNull();
+    expect(d.doorClosed).toBe(false);
+    expect((await calendarDay(request, target, true)).hasItem).toBe(false);
+    const {items} = await api(request, 'items', {}, true);
+    expect(items.find((i: any) => i.id === picked).assignedDay).toBeNull();
+    expect(items.find((i: any) => i.id === own).assignedDay).toBe(day);
+  } finally {
+    await api(request, 'open-until', {value: null}, true);
+  }
+});

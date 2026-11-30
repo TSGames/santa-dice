@@ -160,8 +160,8 @@ export class ApiService {
 
   // --- Admin ---------------------------------------------------------------
 
-  adminAction(action: 'close' | 'winner' | 'tiebreak' | 'release' | 'day-reset', day: number) {
-    return this.post<Calendar>(action, {day}).then((c) => this.calendar$.next(c));
+  adminAction(action: 'close' | 'winner' | 'tiebreak' | 'release' | 'day-reset', day: number, extra: object = {}) {
+    return this.post<Calendar>(action, {day, ...extra}).then((c) => this.calendar$.next(c));
   }
 
   setPlayable(day: number, value: boolean) {

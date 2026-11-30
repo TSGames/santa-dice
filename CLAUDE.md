@@ -89,7 +89,7 @@ Beim Umbau den alten Datenstand (flache Liste `[{name, number}]`) nicht migriere
 | `pick` | Gewinner\*in | Eintrag fürs nächste Türchen zuordnen, bis `close-door` tauschbar |
 | `open-until` | Admin | geöffnete Türchen manuell festlegen (`value` 0–24), `null` = nach Datum |
 | `release`, `playable` | Admin | Würfeln freigeben, vergangenes Türchen zum Würfeln öffnen |
-| `close`, `winner`, `tiebreak`, `reveal`, `day-reset` | Admin | Runde schließen, Gewinner\*in setzen, Stechen starten (sofort freigegeben), Türchen öffnen (wie `open-door`), Türchen zurücksetzen |
+| `close`, `winner`, `tiebreak`, `reveal`, `day-reset` | Admin | Runde schließen, Gewinner\*in setzen, Stechen starten (sofort freigegeben), Türchen öffnen (wie `open-door`), Türchen zurücksetzen (Option `undoPick`: Auswahl fürs nächste Türchen rückgängig, Preis zurück in die Preisliste) |
 | `items`, `item-save`, `item-delete`, `upload`, `assign` | Admin | Preisliste pflegen, Bild hochladen, Preis manuell zuordnen |
 
 Schreibende Aktionen per POST.

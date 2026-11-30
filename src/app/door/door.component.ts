@@ -253,11 +253,16 @@ export class DoorComponent implements OnDestroy {
     await this.run(() => this.api.setPlayable(this.day!.day, value));
   }
 
+  /** Reset option: also take the prize picked for the next door back into the prize list. */
+  resetPick = true;
+
   async admin(action: 'close' | 'winner' | 'tiebreak' | 'release' | 'day-reset') {
-    if (action === 'day-reset' && !confirm('Alle Teilnahmen und Würfe dieses Türchens löschen?')) {
+    const undoPick = action === 'day-reset' && !!this.day?.pickedFor && this.resetPick;
+    if (action === 'day-reset' && !confirm('Alle Teilnahmen und Würfe dieses Türchens löschen?'
+      + (undoPick ? ` Der Preis für Türchen ${this.day!.pickedFor} geht zurück in die Preisliste.` : ''))) {
       return;
     }
-    await this.run(() => this.api.adminAction(action, this.day!.day));
+    await this.run(() => this.api.adminAction(action, this.day!.day, undoPick ? {undoPick: true} : {}));
   }
 
   trackByName(_: number, r: { name: string } | string) {

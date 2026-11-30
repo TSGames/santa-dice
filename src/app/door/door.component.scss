@@ -595,3 +595,12 @@
     }
   }
 }
+
+.reset-option {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: .9rem;
+  color: var(--muted);
+}

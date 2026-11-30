@@ -181,6 +181,10 @@
         <button mat-stroked-button (click)="winnerAction('close-door')" [disabled]="busy || !d.pickedFor || d.doorClosed">Türchen schließen (Ersatz)</button>
         <button mat-button color="warn" (click)="admin('day-reset')" [disabled]="busy">Türchen zurücksetzen</button>
       </div>
+      <label class=reset-option *ngIf="d.pickedFor">
+        <input type=checkbox [(ngModel)]="resetPick">
+        Beim Zurücksetzen auch den Preis für Türchen {{d.pickedFor}} zurück in die Preisliste nehmen
+      </label>
       <p class=hint *ngIf="d.preview">Nur für Admin sichtbar: hinterlegt ist „{{d.preview.title}}“.</p>
       <p class=hint *ngIf="!d.hasItem">Für dieses Türchen ist noch kein Preis hinterlegt.</p>
       <p class=hint>Preis zuordnen: im <a routerLink="/admin">Admin-Bereich</a>.</p>

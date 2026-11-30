@@ -547,7 +547,19 @@ switch ($action) {
         $d = dayParam();
         $itemId = $data['days'][(string)$d]['itemId'];
         $pickedFor = $data['days'][(string)$d]['pickedFor'];
-        // Keeps its prize and an earlier pick for the next door (then that door stays filled)
+        // Option: also undo the winner's pick for the next door. The prize goes back to the
+        // prize list (unassigned, not deleted) and the next door is empty again.
+        if ($pickedFor && !empty(input()['undoPick'])) {
+            $target = (string)$pickedFor;
+            $picked = $data['days'][$target]['itemId'];
+            foreach ($data['items'] as &$entry) {
+                if ($picked && $entry['id'] === $picked) $entry['assignedDay'] = null;
+            }
+            unset($entry);
+            $data['days'][$target]['itemId'] = null;
+            $pickedFor = null;
+        }
+        // Keeps its own prize; a kept pick for the next door stays (then that door counts as filled)
         $data['days'][(string)$d] = array_merge(emptyDay(), ['itemId' => $itemId, 'pickedFor' => $pickedFor, 'doorClosed' => (bool)$pickedFor]);
         $save();
         break;
